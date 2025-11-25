@@ -93,6 +93,14 @@ coverage: clean run_tests
 	genhtml coverage.info --output-directory coverage_report --rc lcov_branch_coverage=1
 	@echo "Coverage report generated in coverage_report/index.html"
 
+cppcheck: 
+	@cppcheck --enable=all --std=c++11 --language=c++ \
+	--suppress=missingIncludeSystem \
+	--suppress=unmatchedSuppression \
+	--suppress=unusedFunction \
+	--inline-suppr \
+	-I ./include \
+	./src/
 clean:
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
 

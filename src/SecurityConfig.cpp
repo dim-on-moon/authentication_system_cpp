@@ -50,7 +50,7 @@ ConfiguratorErrorCode SecurityConfig::saveToConfigFile() const
 }
 
 // Конструктор класса SecurityConfig, инициализирует путь к файлу конфигурации и    загружает данные из файла
-SecurityConfig::SecurityConfig(std::string configPath) : configFilePath(configPath)
+SecurityConfig::SecurityConfig(const std::string &configPath) : configFilePath(configPath)
 {
     // Загрузка конфигурационных параметров из файла
     loadFromConfigFile();

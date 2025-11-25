@@ -3,7 +3,7 @@
 #include <functional>
 #include <string>
 
-//#include "iconfigurator.hpp"
+// #include "iconfigurator.hpp"
 
 #include "HashingInterface.hpp"
 #include "ConfiguratorDatabaseInterface.hpp"
@@ -40,6 +40,8 @@ private:
 
 public:
     ConfiguratorConsoleApp();
+    ConfiguratorConsoleApp(ConfiguratorConsoleApp &other) = delete;
+    ConfiguratorConsoleApp operator=(ConfiguratorConsoleApp &other) = delete;
     void run();
     ~ConfiguratorConsoleApp();
 };

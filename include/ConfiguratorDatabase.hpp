@@ -20,9 +20,9 @@ class ConfiguratorDatabase : public ConfiguratorDatabaseInterface
 
 public:
     // Конструктор класса ConfiguratorDatabase для инициализации путей к файлам
-    ConfiguratorDatabase(std::string archivePath = "./configDb/archive.txt",
-                         std::string activePath = "./configDb/active_users.txt",
-                         std::string tmpPath = "./configDb/tmp_file.txt");
+    ConfiguratorDatabase(const std::string &archivePath = "./configDb/archive.txt",
+                         const std::string &activePath = "./configDb/active_users.txt",
+                         const std::string &tmpPath = "./configDb/tmp_file.txt");
 
     // Получение данных первого активного пользователя из файла
     ConfiguratorErrorCode getFirstActiveUser(std::string &userData) override;

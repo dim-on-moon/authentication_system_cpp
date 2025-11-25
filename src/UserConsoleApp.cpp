@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <ctime>
 #include <syslog.h>
+#include <numeric>
 
 #include "UserConsoleApp.hpp"
 #include "ConfiguratorDatabase.hpp"
@@ -111,11 +112,11 @@ UserErrorCode UserConsoleApp::parseUserData(const std::string &strUserData)
         }
 
         // Сконвертировать строку роли в число
-        int roleNumber = 0;
-        for (char ch : roleStr)
-        {
-            roleNumber = roleNumber * 10 + (ch - '0');
-        }
+        int roleNumber = std::accumulate(roleStr.begin(), roleStr.end(), 0,
+                                         [](int acc, char ch)
+                                         {
+                                             return acc * 10 + (ch - '0');
+                                         });
 
         userData.roles.push_back(static_cast<UserRole>(roleNumber));
     }

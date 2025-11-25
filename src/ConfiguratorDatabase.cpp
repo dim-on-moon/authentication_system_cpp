@@ -5,9 +5,9 @@
 #include "ConfiguratorDatabase.hpp"
 
 // Конструктор класса ConfiguratorDatabase для инициализации путей к файлам
-ConfiguratorDatabase::ConfiguratorDatabase(std::string archivePath,
-                                           std::string activePath,
-                                           std::string tmpPath) : archiveFilePath(archivePath), activeUsersFilePath(activePath), tmpFilePath(tmpPath) {}
+ConfiguratorDatabase::ConfiguratorDatabase(const std::string &archivePath,
+                                           const std::string &activePath,
+                                           const std::string &tmpPath) : archiveFilePath(archivePath), activeUsersFilePath(activePath), tmpFilePath(tmpPath) {}
 
 // Получение данных первого активного пользователя из файла
 ConfiguratorErrorCode ConfiguratorDatabase::getFirstActiveUser(std::string &userData)
@@ -180,7 +180,7 @@ ConfiguratorErrorCode ConfiguratorDatabase::getArchiveUserByLogin(const std::str
 // Добавление нового пользователя в активных пользователей и архив
 ConfiguratorErrorCode ConfiguratorDatabase::addUser(const std::string &login, const std::string &hashedPassword, const std::vector<UserRole> &roles)
 {
-    //Если пользователь с таким логином уже есть в базе - добавление невозможно
+    // Если пользователь с таким логином уже есть в базе - добавление невозможно
     std::string userData;
     ConfiguratorErrorCode code;
     code = getArchiveUserByLogin(login, userData);
@@ -315,7 +315,6 @@ ConfiguratorErrorCode ConfiguratorDatabase::updatePassword(const std::string &lo
         outFile << line << "\n";
     }
 
-
     inFile.close();
     outFile.close();
 
@@ -379,7 +378,7 @@ ConfiguratorErrorCode ConfiguratorDatabase::updatePassword(const std::string &lo
                 }
             }
             else
-            { // Если количество хранимых больше или равно глубине хранения, затираем старые пароли 
+            { // Если количество хранимых больше или равно глубине хранения, затираем старые пароли
                 line = login;
                 for (size_t i = oldPasswords.size() - passwordHistoryDepth + 1; i < oldPasswords.size(); ++i)
                 {

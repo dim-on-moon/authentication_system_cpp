@@ -33,7 +33,7 @@ class SecurityConfig : public SecurityConfigInterface
 
 public:
     // Конструктор класса SecurityConfig, инициализирует путь к файлу конфигурации и    загружает данные из файла
-    SecurityConfig(std::string configPath = "./configDb/config.txt");
+    explicit SecurityConfig(const std::string &configPath = "./configDb/config.txt");
 
     // Установка минимальной длины пароля и сохранение изменений в файл конфигурации
     ConfiguratorErrorCode set_minPasswordLength(const unsigned length) override;

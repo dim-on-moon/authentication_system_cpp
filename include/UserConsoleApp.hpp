@@ -52,6 +52,8 @@ private:
 
 public:
     UserConsoleApp();
+    UserConsoleApp(UserConsoleApp &other) = delete;
+    UserConsoleApp operator=(UserConsoleApp &other) = delete;
     void run();
     ~UserConsoleApp();
 };
