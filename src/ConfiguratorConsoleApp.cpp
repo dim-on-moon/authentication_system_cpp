@@ -3,13 +3,13 @@
 #include <iostream>
 #include <string>
 #include <limits>
+#include <syslog.h>
 
 #include "ConfiguratorConsoleApp.hpp"
 #include "ConfiguratorDatabase.hpp"
 #include "SecurityConfig.hpp"
 #include "Hashing.hpp"
 #include "AccountsEditor.hpp"
-
 
 void ConfiguratorConsoleApp::printMenu() const
 {
@@ -60,7 +60,7 @@ ConfiguratorConsoleApp::errorCodeToString(ConfiguratorErrorCode code) const
     case ConfiguratorErrorCode::PASSWORDS_DONT_MATCH:
         return "Passwords don't match";
 
-        default:
+    default:
         return "Unknown error";
     }
 }
@@ -102,8 +102,10 @@ ConfiguratorConsoleApp::setUnsignedConfigValue(const std::string &prompt, std::f
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         std::cout << "Invalid input. Please enter a positive number.\n";
+        syslog(LOG_NOTICE, "ADMIN: FAILED to change value, incorrect input data");
         return ConfiguratorErrorCode::DATABASE_ERROR;
     }
+    syslog(LOG_NOTICE, "ADMIN: SUCCESS changed value");
     return setter(value);
 }
 
@@ -116,7 +118,7 @@ void ConfiguratorConsoleApp::addUser()
     std::cout << "Enter password: ";
     std::cin >> Password;
 
-    std::cout << "Enter roles (0 for ROLE1, 1 for ROLE2, 2 for ROLE3, 3 for ROLE4)"
+    std::cout << "Enter roles (0 for ROLE1, 1 for ROLE2, 2 for ROLE3, 3 for ROLE4,"
               << "-1 for finish the input): ";
     int role;
     std::vector<UserRole> roles;
@@ -131,6 +133,7 @@ void ConfiguratorConsoleApp::addUser()
 
     ConfiguratorErrorCode code = editor->createAccount(login, Password, roles);
     std::cout << "Result: " << errorCodeToString(code) << "\n";
+    syslog(LOG_NOTICE, "ADMIN: result of adding the user \"%s\": %s", login.c_str(), errorCodeToString(code).c_str());
 }
 
 // Обновление пароля пользователя
@@ -145,6 +148,7 @@ void ConfiguratorConsoleApp::updatePassword()
 
     ConfiguratorErrorCode code = editor->editPassword(login, newPassword);
     std::cout << "Result: " << errorCodeToString(code) << "\n";
+    syslog(LOG_NOTICE, "ADMIN: result of updating password for \"%s\": %s", login.c_str(), errorCodeToString(code).c_str());
 }
 
 // Обновление списка ролей пользователя
@@ -170,6 +174,7 @@ void ConfiguratorConsoleApp::updateRoles()
 
     ConfiguratorErrorCode code = editor->editRoles(login, newRoles);
     std::cout << "Result: " << errorCodeToString(code) << "\n";
+    syslog(LOG_NOTICE, "ADMIN: result of changing roles for \"%s\": %s", login.c_str(), errorCodeToString(code).c_str());
 }
 
 // Удаление пользователя
@@ -181,6 +186,7 @@ void ConfiguratorConsoleApp::removeUser()
 
     ConfiguratorErrorCode code = editor->deleteAccount(login);
     std::cout << "Result: " << errorCodeToString(code) << "\n";
+    syslog(LOG_NOTICE, "ADMIN: result of removing the user \"%s\": %s", login.c_str(), errorCodeToString(code).c_str());
 }
 
 // Вывод списка активных пользователей
@@ -232,6 +238,9 @@ ConfiguratorConsoleApp::ConfiguratorConsoleApp() : configPath("./configDb/config
     config = new SecurityConfig(configPath);
     hasher = new Hashing();
     editor = new ConfiguratorAccountsEditor(db, config, hasher);
+
+    openlog("ConfigAdmin", LOG_PID | LOG_CONS, LOG_AUTHPRIV);
+    syslog(LOG_INFO, "Configurator started");
 }
 
 void ConfiguratorConsoleApp::run()
@@ -262,6 +271,7 @@ void ConfiguratorConsoleApp::run()
 
         case 2: // Установить минимальную длину пароля
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge minimum password length");
             auto result = setUnsignedConfigValue("Enter minimum password length: ",
                                                  [this](unsigned val)
                                                  { return config->set_minPasswordLength(val); });
@@ -271,6 +281,7 @@ void ConfiguratorConsoleApp::run()
 
         case 3: // Установить глубину истории паролей
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge password history depth");
             auto result = setUnsignedConfigValue("Enter password history depth: ",
                                                  [this](unsigned val)
                                                  { return config->set_passwordHistoryDepth(val); });
@@ -280,6 +291,7 @@ void ConfiguratorConsoleApp::run()
 
         case 4: // Установить срок действия пароля
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge password expiration days");
             auto result = setUnsignedConfigValue("Enter password expiration days: ",
                                                  [this](unsigned val)
                                                  { return config->set_passwordExpirationDays(val); });
@@ -289,6 +301,7 @@ void ConfiguratorConsoleApp::run()
 
         case 5: // Установить максимальное время неактивности
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge maximum inactive time");
             auto result = setUnsignedConfigValue("Enter maximum inactive time (minutes): ",
                                                  [this](unsigned val)
                                                  { return config->set_maxInactiveTimeMin(val); });
@@ -298,6 +311,7 @@ void ConfiguratorConsoleApp::run()
 
         case 6: // Установить максимальное число неудачных попыток
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge maximum failed attempts");
             auto result = setUnsignedConfigValue("Enter maximum failed attempts: ",
                                                  [this](unsigned val)
                                                  { return config->set_maxFailedAttempts(val); });
@@ -307,6 +321,7 @@ void ConfiguratorConsoleApp::run()
 
         case 7: // Установить время блокировки
         {
+            syslog(LOG_NOTICE, "ADMIN: attempt to chahge lockout time");
             auto result = setUnsignedConfigValue("Enter lockout time (minutes): ",
                                                  [this](unsigned val)
                                                  { return config->set_lockoutTimeMin(val); });
@@ -315,26 +330,32 @@ void ConfiguratorConsoleApp::run()
         }
 
         case 8: // Добавить пользователя
+            syslog(LOG_NOTICE, "ADMIN: attempt to add new user");
             addUser();
             break;
 
         case 9: // Обновить пароль
+            syslog(LOG_NOTICE, "ADMIN: attempt to change user's password");
             updatePassword();
             break;
 
         case 10: // Обновить роли
+            syslog(LOG_NOTICE, "ADMIN: attempt to change user's roles");
             updateRoles();
             break;
 
         case 11: // Удалить пользователя
+            syslog(LOG_NOTICE, "ADMIN: attempt to remove user");
             removeUser();
             break;
 
         case 12: // Список активных пользователей
+            syslog(LOG_NOTICE, "ADMIN: the list of active users was viewed");
             listActiveUsers();
             break;
 
         case 13: // Список активных пользователей
+            syslog(LOG_NOTICE, "ADMIN: the list of archive users was viewed");
             listArchiveUsers();
             break;
 
@@ -350,4 +371,7 @@ ConfiguratorConsoleApp::~ConfiguratorConsoleApp()
     delete db;
     delete config;
     delete editor;
+
+    syslog(LOG_INFO, "Configurator shutting down");
+    closelog();
 }

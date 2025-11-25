@@ -8,6 +8,7 @@
 #include <termios.h>
 #include <unistd.h>
 #include <ctime>
+#include <syslog.h>
 
 #include "UserConsoleApp.hpp"
 #include "ConfiguratorDatabase.hpp"
@@ -44,9 +45,12 @@ UserErrorCode UserConsoleApp::loginEntering(const std::string &prompt, std::stri
     {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        syslog(LOG_WARNING, "Login input failed (empty or error)");
         return UserErrorCode::LOGIN_ENTERING_ERROR;
     }
     std::cout << std::endl;
+
+    syslog(LOG_INFO, "Login attempt: user='%s'", login.c_str());
     return UserErrorCode::SUCCESS;
 }
 
@@ -56,10 +60,13 @@ UserErrorCode UserConsoleApp::loginVerification(const std::string &login, std::s
     switch (code)
     {
     case ConfiguratorErrorCode::SUCCESS:
+        syslog(LOG_INFO, "Login found in active users: %s", login.c_str());
         return UserErrorCode::SUCCESS;
     case ConfiguratorErrorCode::LOGIN_NOT_FOUND:
+        syslog(LOG_WARNING, "Login not found: %s", login.c_str());
         return UserErrorCode::LOGIN_NOT_EXISTS;
     default:
+        syslog(LOG_ERR, "Database error during login verification for user: %s", login.c_str());
         return UserErrorCode::GETTING_DATA_FROM_DB_ERROR;
     }
 }
@@ -138,6 +145,7 @@ UserErrorCode UserConsoleApp::passwordEntering(const std::string &prompt, std::s
     {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        syslog(LOG_WARNING, "Password input failed for user: %s", userData.login.c_str());
         return UserErrorCode::PASSWORD_ENTERING_ERROR;
     }
 
@@ -150,6 +158,8 @@ UserErrorCode UserConsoleApp::passwordEntering(const std::string &prompt, std::s
     }
 
     std::cout << std::endl;
+
+    syslog(LOG_INFO, "Password entered for user: %s", userData.login.c_str());
     return UserErrorCode::SUCCESS;
 }
 
@@ -159,6 +169,7 @@ UserErrorCode UserConsoleApp::passwordVerification()
     ConfiguratorErrorCode configuratorCode = config->get_maxFailedAttempts(maxFailedAttempts);
     if (configuratorCode != ConfiguratorErrorCode::SUCCESS)
     {
+        syslog(LOG_ERR, "Failed to get max failed attempts from config");
         return UserErrorCode::GETTING_DATA_FROM_DB_ERROR;
     }
 
@@ -186,15 +197,19 @@ UserErrorCode UserConsoleApp::passwordVerification()
         configuratorCode = hasher->pwHashVerify(password, userData.passwordHash);
         if (configuratorCode == ConfiguratorErrorCode::SUCCESS)
         {
+            syslog(LOG_NOTICE, "Authentication SUCCESS for user: %s", userData.login.c_str());
             return UserErrorCode::SUCCESS;
         }
         else
         {
             // Если нет запросим еще раз
+            syslog(LOG_WARNING, "Authentication FAILED for user: %s (attempt %d/%d)",
+                   userData.login.c_str(), currentFailedAttempts + 1, maxFailedAttempts);
             currentFailedAttempts++;
         }
     }
 
+    syslog(LOG_ALERT, "Account LOCKOUT due to too many failed attempts: %s", userData.login.c_str());
     return UserErrorCode::WRONG_PASSWORD;
 }
 
@@ -216,6 +231,8 @@ UserErrorCode UserConsoleApp::PasswordExpirationCheck()
 
     if (daysDifference > passwordExpirationDays)
     {
+        syslog(LOG_WARNING, "Password EXPIRED for user: %s (days since change: %d)",
+               userData.login.c_str(), daysDifference);
         return UserErrorCode::PASSWORD_HAS_EXPIRED;
     }
 
@@ -319,6 +336,10 @@ UserConsoleApp::UserConsoleApp() : configPath("./configDb/config.txt"),
     db = new ConfiguratorDatabase(archivePath, activeUsersPath, tmpPath);
     config = new SecurityConfig(configPath);
     hasher = new Hashing();
+
+    // logger initialisation
+    openlog("UserAuth", LOG_PID | LOG_CONS, LOG_AUTHPRIV);
+    syslog(LOG_INFO, "Authentication system initialized");
 }
 
 void UserConsoleApp::run()
@@ -328,6 +349,8 @@ void UserConsoleApp::run()
     UserErrorCode code = loginEntering("Enter your login: ", login);
     if (code != UserErrorCode::SUCCESS)
     {
+        syslog(LOG_WARNING, "Access DENIED to user: %s (reason: %s)",
+               login.c_str(), errorCodeToString(code).c_str());
         std::cout << errorCodeToString(code) << std::endl;
         return;
     }
@@ -337,16 +360,19 @@ void UserConsoleApp::run()
     code = loginVerification(login, strUserData);
     if (code != UserErrorCode::SUCCESS)
     {
+        syslog(LOG_WARNING, "Access DENIED to user: %s (reason: %s)",
+               login.c_str(), errorCodeToString(code).c_str());
         std::cout << errorCodeToString(code) << std::endl;
         return;
     }
-
 
     // Парсинг строки данных пользователя на логин, хешированный пароль,
     // дату изменения пароля и список ролей
     code = parseUserData(strUserData);
     if (code != UserErrorCode::SUCCESS)
     {
+        syslog(LOG_WARNING, "Access DENIED to user: %s (reason: %s)",
+               login.c_str(), errorCodeToString(code).c_str());
         std::cout << errorCodeToString(code) << std::endl;
         return;
     }
@@ -355,6 +381,8 @@ void UserConsoleApp::run()
     code = passwordVerification();
     if (code != UserErrorCode::SUCCESS)
     {
+        syslog(LOG_WARNING, "Access DENIED to user: %s (reason: %s)",
+               login.c_str(), errorCodeToString(code).c_str());
         std::cout << errorCodeToString(code) << std::endl;
         return;
     }
@@ -363,12 +391,15 @@ void UserConsoleApp::run()
     code = PasswordExpirationCheck();
     if (code != UserErrorCode::SUCCESS)
     {
+        syslog(LOG_WARNING, "Access DENIED to user: %s (reason: %s)",
+               login.c_str(), errorCodeToString(code).c_str());
         std::cout << errorCodeToString(code) << std::endl;
         return;
     }
 
     // Дошли до этого места -> Доступ разрешен
     std::cout << "Access is allowed" << std::endl;
+    syslog(LOG_NOTICE, "Access GRANTED to user: %s", userData.login.c_str());
 }
 
 UserConsoleApp::~UserConsoleApp()
@@ -376,4 +407,7 @@ UserConsoleApp::~UserConsoleApp()
     delete db;
     delete config;
     delete hasher;
+
+    syslog(LOG_INFO, "Authentication system shutting down");
+    closelog();
 }

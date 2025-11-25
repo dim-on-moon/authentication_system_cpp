@@ -5,7 +5,7 @@ TEST_CXXFLAGS = $(CXXFLAGS) -I/usr/include/gtest -I/usr/include/gmock
 # Флаги линковки для приложения
 LDFLAGS = -lgcov -lsodium
 # Флаги линковки для тестов
-TEST_LDFLAGS = -lgtest -lgtest_main -lgmock -lpthread -lgcov -lsodium
+TEST_LDFLAGS = -lgtest -lgtest_main -lgmock -lpthread -lgcov -lsodium -lstdc++fs
 
 SRC_DIR = src
 INCLUDE_DIR = include
@@ -15,6 +15,8 @@ BIN_DIR = bin
 BIN_TEST_DIR = $(BIN_DIR)/tests
 CONFIGURATOR_DIR = configurator
 USER_SYSTEM_DIR = user_system
+DB_DIR = configDb
+TEST_DB_DIR = $(TEST_DIR)/files
 
 CONFIGURATOR_SRC = $(CONFIGURATOR_DIR)/main.cpp
 CONFIGURATOR_OBJ = $(OBJ_DIR)/configurator.o
@@ -39,7 +41,7 @@ all: $(USER_SYSTEM_BIN) $(CONFIGURATOR_BIN) $(TEST_BIN)
 
 # Создание необходимых директорий
 dirs:
-	@mkdir -p $(OBJ_DIR) $(BIN_DIR) $(BIN_TEST_DIR)
+	@mkdir -p $(OBJ_DIR) $(BIN_DIR) $(BIN_TEST_DIR) $(TEST_DB_DIR)
 
 # Генерация зависимостей
 DEP_FILES = $(OBJ_NO_MAIN:.o=.d) $(TEST_OBJ:.o=.d) $(CONFIGURATOR_OBJ:.o=.d) $(USER_SYSTEM_OBJ:.o=.d) 
